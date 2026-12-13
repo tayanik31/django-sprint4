@@ -1,12 +1,12 @@
 from django.urls import path
-
-from .views import about, rules
+from . import views
 
 app_name = 'pages'
 
-
 urlpatterns = [
-    path('about/', about, name='about'),
-    path('rules/', rules, name='rules'),
-
+    # Заменяем views.about на views.AboutView.as_view()
+    path('about/', views.AboutView.as_view(), name='about'),
+    
+    # Заменяем views.rules на views.RulesView.as_view()
+    path('rules/', views.RulesView.as_view(), name='rules'),
 ]
