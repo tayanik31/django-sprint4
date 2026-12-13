@@ -57,6 +57,7 @@ class Location(PublishedAndCreatedAt):
 class Post(PublishedAndCreatedAt):
     title = models.CharField('Заголовок', max_length=FIELDS_MAX_LENGTH)
     text = models.TextField('Текст')
+    image = models.ImageField('Изображение', upload_to='posts_images/', blank=True, null=True)
     pub_date = models.DateTimeField(
         'Дата и время публикации',
         # Надо исправить:
@@ -91,6 +92,10 @@ class Post(PublishedAndCreatedAt):
         on_delete=models.SET_NULL,
         verbose_name='Категория'
     )
+    @property
+    def comment_count(self):
+        return self.comments.count()
+    
 
     # Надо исправить:
     # Так как у поста, мы переопределяем сортировку, то наследовать
@@ -109,3 +114,25 @@ class Post(PublishedAndCreatedAt):
 
     def __str__(self) -> str:
         return self.title[:STR_LENGTH]
+class Comment(models.Model):
+    post = models.ForeignKey(
+        Post, 
+        on_delete=models.CASCADE, 
+        related_name='comments',
+        verbose_name='Публикация'
+    )
+    author = models.ForeignKey(
+        User, 
+        on_delete=models.CASCADE, 
+        verbose_name='Автор'
+    )
+    text = models.TextField('Текст комментария')
+    created_at = models.DateTimeField('Дата и время', auto_now_add=True)
+
+    class Meta:
+        ordering = ('created_at',)
+        verbose_name = 'Комментарий'
+        verbose_name_plural = 'Комментарии'
+
+    def __str__(self):
+        return self.text[:20]
