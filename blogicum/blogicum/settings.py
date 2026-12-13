@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'blog.apps.BlogConfig',
+    'django_bootstrap5',
     'pages.apps.PagesConfig',
     'core.apps.CoreConfig',
 
@@ -36,12 +37,12 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'blogicum.urls'
 
-TEMPLATES_DIRS = os.path.join(BASE_DIR, 'templates')
+TEMPLATES_DIRS = BASE_DIR.parent / 'templates'
 
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [TEMPLATES_DIRS],
+        'DIRS': [BASE_DIR.parent / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -100,3 +101,15 @@ STATIC_URL = '/static/'
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+CSRF_FAILURE_VIEW = 'pages.views.csrf_failure'
+# Куда перенаправлять после успешного входа
+LOGIN_REDIRECT_URL = 'blog:index'
+
+# Куда перенаправлять после выхода
+LOGOUT_REDIRECT_URL = 'blog:index'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+# Настройка бэкенда для отправки писем (сохранение в файлы)
+EMAIL_BACKEND = 'django.core.mail.backends.filebased.EmailBackend'
+# Папка, куда будут складываться письма
+EMAIL_FILE_PATH = BASE_DIR / 'sent_emails'
