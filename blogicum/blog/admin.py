@@ -87,7 +87,7 @@ class CommentAdmin(admin.ModelAdmin):
 # Так же можно рассказать, как убрать раздел групп, из админки,
 # нужно импортировать её и выполнить следующий код:
 admin.site.unregister(Group)
-handler404 = 'pages.views.page_not_found'
+
 
 # Можно лучше:
 # Можно написать полноценные классы ModelAdmin.
