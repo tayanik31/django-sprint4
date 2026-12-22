@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.models import Group
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import Category, Location, Post, User
+from .models import Category, Location, Post, User, Comment
 
 admin.site.unregister(User)
 
@@ -14,6 +14,11 @@ admin.site.unregister(User)
 # как as BaseUserAdmin, тогда в ней будут возможности стандартной админки
 # пользователя + мы сможем её изменять и выводить свои поля к примеру
 # кол-во постов у пользователя.
+
+@admin.action(description='Скрыть выбранные посты')
+def make_unpublished(modeladmin, request, queryset):
+    queryset.update(is_published=False)
+
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     list_display = ('id', 'username', 'email', 'first_name',
@@ -40,17 +45,20 @@ class UserAdmin(BaseUserAdmin):
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
     search_fields = ('text', )
+    list_per_page = 10
     list_display = ('id', 'title', 'author', 'text', 'category',
                     'pub_date', 'location', 'is_published', 'created_at')
     list_display_links = ('title',)
     list_editable = ('category', 'is_published', 'location')
     list_filter = ('created_at', )
     empty_value_display = '-пусто-'
+    actions = [make_unpublished]
 
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
     search_fields = ('title', )
+    list_per_page = 10
     list_display = ('pk', 'title', 'description', 'slug',
                     'is_published', 'created_at')
     list_editable = ('slug', 'is_published')
@@ -61,16 +69,25 @@ class CategoryAdmin(admin.ModelAdmin):
 @admin.register(Location)
 class LocationAdmin(admin.ModelAdmin):
     search_fields = ('name', )
+    list_per_page = 10
     list_display = ('pk', 'name', 'is_published', 'created_at')
     list_editable = ('is_published', )
     list_filter = ('created_at', )
     empty_value_display = '-пусто-'
+
+@admin.register(Comment)
+class CommentAdmin(admin.ModelAdmin):
+    list_display = ('text', 'author', 'post', 'created_at')
+    list_filter = ('created_at',)
+    list_per_page = 10
+    search_fields = ('text', 'author__username')
 
 
 # Можно лучше:
 # Так же можно рассказать, как убрать раздел групп, из админки,
 # нужно импортировать её и выполнить следующий код:
 admin.site.unregister(Group)
+handler404 = 'pages.views.page_not_found'
 
 # Можно лучше:
 # Можно написать полноценные классы ModelAdmin.
