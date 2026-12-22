@@ -74,35 +74,42 @@ def index(request):
 
 
 def post_detail(request, post_id):
-    # Ищем пост (с учетом прав доступа для отложенных)
-    post = get_object_or_404(Post, id=post_id)
+    # Ищем пост вручную (без get_object_or_404)
+    post = Post.objects.filter(id=post_id).first()
     
-    # Проверка для отложенных постов (если смотрит не автор)
+    # Если поста нет — показываем красивую 404
+    if not post:
+        return render(request, 'pages/404.html', status=404)
+    
+    # Проверка для отложенных или скрытых постов (если смотрит не автор)
     if (not post.is_published or post.pub_date > timezone.now() or not post.category.is_published) and request.user != post.author:
-        raise Http404("Пост не найден")
+        return render(request, 'pages/404.html', status=404)
         
     form = CommentForm()
     
-    # Передаем в шаблон 'comments' (как он и ждет) и 'form'
     context = {
         'post': post,
         'form': form,
-        'comments': post.comments.all() # <--- Вот эта строчка важна!
+        'comments': post.comments.all()
     }
     return render(request, 'blog/detail.html', context)
 def category_posts(request, category_slug):
-    category = get_object_or_404(
-        Category, slug=category_slug, is_published=True
-    )
+    # Ищем категорию вручную, без get_object_or_404
+    category = Category.objects.filter(slug=category_slug, is_published=True).first()
+    
+    # Если категории нет или она скрыта — рендерим красивую 404
+    if not category:
+        return render(request, 'pages/404.html', status=404)
+    
     post_list = filtered_select_posts(category.posts)
     
     # --- НАЧАЛО ПАГИНАЦИИ ---
-    paginator = Paginator(post_list, 10) 
+    paginator = Paginator(post_list, 10)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
     
     return render(request, 'blog/category.html', {
-        'page_obj': page_obj, # Передаем page_obj
+        'page_obj': page_obj,
         'category': category
     })
 class ProfileDetailView(DetailView):
@@ -128,7 +135,7 @@ class ProfileDetailView(DetailView):
         
         context['page_obj'] = page_obj
         return context
-class ProfileUpdateView(UpdateView):
+class ProfileUpdateView(LoginRequiredMixin, UpdateView):
     model = User 
     form_class = UserChangeForm 
     template_name = 'blog/user.html' 
@@ -139,23 +146,15 @@ class ProfileUpdateView(UpdateView):
 class PostCreateView(LoginRequiredMixin, CreateView):
     model = Post
     form_class = PostForm
-    template_name = 'blog/create.html' # Шаблон, который лежит в templates/blog/
+    template_name = 'blog/create.html'
     
     def form_valid(self, form):
-        # 1. Привязываем автора (текущего пользователя)
         form.instance.author = self.request.user
-        # 2. Ставим статус "Опубликовано"
-        form.instance.is_published = True
-        
-        # 3. Если дата не указана в форме, ставим текущую
-        # (В нашей форме поля date нет, поэтому ставим сейчас. 
-        # Если нужно отложенное - в задании сказано "указав дату в будущем", значит, 
-        # нам нужно добавить поле pub_date в форму, либо сделать его доступным только для чтения)
-        
-        # Обрати внимание: для отложенных постов нужно, чтобы поле pub_date было в форме.
-        # Давай добавим его в форму на Шаге 1.
-        
+        # is_published берется из формы (чекбокс)
         return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse_lazy('blog:profile', kwargs={'username': self.request.user.username})
 
     def get_success_url(self):
         # После успешного создания перенаправляем на профиль автора
@@ -172,7 +171,16 @@ class PostUpdateView(OnlyAuthorMixin, UpdateView):
         # После редактирования перекидываем на страницу этого поста
         return reverse('blog:post_detail', kwargs={'post_id': self.object.id})
 def add_comment(request, post_id):
-    post = get_object_or_404(filtered_select_posts(Post.objects), id=post_id)
+    if not request.user.is_authenticated:
+        return redirect('login')
+
+    post = Post.objects.filter(id=post_id).first()
+    if not post:
+        return render(request, 'pages/404.html', status=404)
+
+    if (not post.is_published or post.pub_date > timezone.now() or not post.category.is_published) and request.user != post.author:
+        return render(request, 'pages/404.html', status=404)
+
     form = CommentForm(request.POST or None)
     if form.is_valid():
         comment = form.save(commit=False)
@@ -180,8 +188,7 @@ def add_comment(request, post_id):
         comment.post = post
         comment.save()
         return redirect('blog:post_detail', post_id=post_id)
-    
-    # Если форма невалидна - возвращаем страницу поста с формой и ошибками
+
     comments = post.comments.all()
     return render(request, 'blog/detail.html', {'post': post, 'form': form, 'comments': comments})
 from django.views.generic.edit import UpdateView
